@@ -1,0 +1,1537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>EXIT DENIED — EP01: Wrong Train</title>
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
+body { background:#111; display:flex; justify-content:center; align-items:center; min-height:100vh; font-family:'Georgia',serif; overflow:hidden; }
+
+#game { width:375px; height:700px; position:relative; overflow:hidden; border-radius:8px; box-shadow:0 0 80px rgba(0,0,0,0.95); }
+#c { display:block; position:absolute; top:44px; left:0; }
+
+/* HUD */
+#hud { position:absolute; top:0; left:0; right:0; height:44px; background:rgba(6,6,10,0.9);
+  display:flex; align-items:center; justify-content:space-between; padding:0 14px; z-index:50;
+  border-bottom:1px solid rgba(255,255,255,0.08); }
+#phase-lbl { font-size:10px; letter-spacing:2px; color:#666; text-transform:uppercase; }
+#ep-lbl { font-size:11px; color:#c8a96e; letter-spacing:1px; }
+#obs-ctr { font-size:10px; color:#666; letter-spacing:1px; }
+#obs-ctr span { color:#c8a96e; }
+
+/* Text / dialogue box */
+#dlg { position:absolute; bottom:0; left:0; right:0; background:rgba(4,4,8,0.94);
+  border-top:1px solid rgba(255,255,255,0.10); padding:18px 20px 24px; z-index:40;
+  cursor:pointer; display:none; }
+#dlg .spk { font-size:10px; letter-spacing:2px; color:#c8a96e; text-transform:uppercase; margin-bottom:9px; }
+#dlg .ln  { font-size:14px; line-height:1.72; color:#dcdad0; min-height:52px; }
+#dlg .hint { font-size:10px; color:#444; text-align:right; margin-top:11px; letter-spacing:1px; animation:blink 1.6s ease-in-out infinite; }
+@keyframes blink { 0%,100%{opacity:0.25} 50%{opacity:1} }
+
+/* Survey bar */
+#survey-bar { position:absolute; bottom:0; left:0; right:0; background:rgba(4,4,8,0.92);
+  border-top:1px solid rgba(255,255,255,0.10); padding:14px 20px 20px; z-index:40; display:none; }
+#survey-bar .si { font-size:13px; color:#777; line-height:1.5; margin-bottom:7px; }
+#survey-bar .sp { font-size:10px; letter-spacing:2px; color:#c8a96e; text-transform:uppercase; }
+#proceed-btn { display:none; width:100%; padding:11px; background:#c8a032; border:none; border-radius:3px;
+  font-size:11px; letter-spacing:2px; text-transform:uppercase; color:#080808; cursor:pointer;
+  font-family:'Georgia',serif; margin-top:10px; }
+#proceed-btn:active { background:#a07828; }
+
+/* Obs popup */
+#obs-pop { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%) scale(0);
+  width:308px; background:rgba(4,4,8,0.97); border:1px solid #c8a96e; border-radius:5px;
+  padding:20px; z-index:60; transition:transform 0.2s cubic-bezier(0.34,1.56,0.64,1); }
+#obs-pop.show { transform:translate(-50%,-50%) scale(1); }
+#obs-pop .oi { font-size:26px; margin-bottom:7px; }
+#obs-pop .ot { font-size:10px; letter-spacing:2px; color:#c8a96e; text-transform:uppercase; margin-bottom:8px; }
+#obs-pop .ox { font-size:13px; line-height:1.65; color:#bab6ae; font-style:italic; }
+#obs-pop .oc { display:block; text-align:center; margin-top:14px; font-size:10px; letter-spacing:2px; color:#444; text-transform:uppercase; cursor:pointer; }
+
+/* Setup / collapse boxes */
+#setup-box, #collapse-box { position:absolute; bottom:0; left:0; right:0;
+  background:rgba(4,4,8,0.92); border-top:1px solid rgba(255,255,255,0.10);
+  padding:16px 20px 22px; z-index:40; display:none; }
+#setup-box .sl { font-size:10px; letter-spacing:2px; color:#666; text-transform:uppercase; margin-bottom:7px; }
+#setup-box .st { font-size:14px; color:#dcdad0; line-height:1.6; }
+.sdots { display:flex; gap:8px; margin-top:12px; }
+.sd { width:8px; height:8px; border-radius:50%; background:#333; border:1px solid #555; transition:background 0.3s; }
+.sd.done { background:#c8a032; border-color:#c8a032; }
+.sd.active { background:transparent; border-color:#c8a032; animation:blink 1s infinite; }
+#collapse-box .cl { font-size:10px; letter-spacing:2px; color:#c8a96e; text-transform:uppercase; margin-bottom:8px; }
+#collapse-box .ct { font-size:14px; color:#dcdad0; line-height:1.65; }
+#collapse-box .ca { font-size:10px; color:#444; text-align:right; margin-top:11px; letter-spacing:1px; animation:blink 1.6s infinite; }
+
+/* Quiet moment */
+#quiet-box { position:absolute; bottom:0; left:0; right:0; background:rgba(4,4,8,0.92);
+  border-top:1px solid rgba(255,255,255,0.10); padding:20px 20px 26px; z-index:40; display:none; }
+#quiet-box .ql { font-size:10px; letter-spacing:2px; color:#666; text-transform:uppercase; margin-bottom:10px; }
+#quiet-box .qx { font-size:14px; color:#dcdad0; line-height:1.72; font-style:italic; }
+
+/* End screen */
+#end-screen { position:absolute; inset:0; background:#04040c; display:none; flex-direction:column;
+  align-items:center; justify-content:center; padding:36px 26px; z-index:80; overflow-y:auto; }
+#end-screen.show { display:flex; }
+.et { font-size:10px; letter-spacing:4px; color:#333; text-transform:uppercase; margin-bottom:26px; }
+.en { font-size:22px; color:#c8a96e; text-align:center; margin-bottom:5px; }
+.es { font-size:10px; letter-spacing:3px; color:#333; text-transform:uppercase; margin-bottom:30px; text-align:center; }
+.obs-sum { width:100%; background:#080812; border:1px solid #141420; border-radius:5px; padding:14px; margin-bottom:26px; }
+.obs-sum-t { font-size:10px; letter-spacing:2px; color:#c8a96e; text-transform:uppercase; margin-bottom:11px; }
+.oi2 { font-size:12px; color:#444; line-height:1.6; padding:4px 0; border-bottom:1px solid #10101a; }
+.oi2.found { color:#908070; }
+.oi2.found::before { content:'✓  '; color:#c8a032; }
+.oi2.missed::before { content:'○  '; color:#2a2a2a; }
+.eq { font-size:12px; color:#555; line-height:1.9; text-align:center; font-style:italic;
+  border-top:1px solid #141420; padding-top:22px; margin-bottom:30px; }
+.rbtn { width:100%; padding:14px; background:transparent; border:1px solid #222;
+  border-radius:3px; font-size:11px; letter-spacing:2px; text-transform:uppercase;
+  color:#555; cursor:pointer; font-family:'Georgia',serif;
+  transition:border-color 0.2s, color 0.2s; }
+.rbtn:hover { border-color:#c8a032; color:#c8a96e; }
+
+/* Transition */
+#trans { position:absolute; inset:0; background:#04040c; z-index:70; opacity:0;
+  pointer-events:none; transition:opacity 0.5s; display:flex; align-items:center; justify-content:center; }
+#trans.on { opacity:1; pointer-events:all; }
+.tn { font-size:11px; letter-spacing:4px; color:#333; text-transform:uppercase; margin-bottom:9px; text-align:center; }
+.tnm { font-size:20px; color:#c8a96e; letter-spacing:2px; text-align:center; }
+.tnd { font-size:11px; color:#444; margin-top:7px; text-align:center; }
+
+/* Hotspot cursor */
+#game.survey { cursor:crosshair; }
+</style>
+</head>
+<body>
+<div id="game">
+  <canvas id="c" width="375" height="656"></canvas>
+
+  <div id="hud">
+    <span id="phase-lbl">Phase 1 — The Plan</span>
+    <span id="ep-lbl">EP01</span>
+    <span id="obs-ctr">OBS <span id="obs-n">0</span>/5</span>
+  </div>
+
+  <div id="dlg" onclick="dlgTap()">
+    <div class="spk" id="spk">KENJI MORI</div>
+    <div class="ln"  id="ln">The 6:52 Shin-Osaka Express. Platform 3. I have checked the timetable four times.</div>
+    <div class="hint">TAP TO CONTINUE ›</div>
+  </div>
+
+  <div id="survey-bar">
+    <div class="si" id="si">Tap anything that catches Kenji's attention.</div>
+    <div class="sp" id="sp">FOUND: 0 / 5</div>
+    <button id="proceed-btn" onclick="gotoPhase3()">Proceed — The Setup →</button>
+  </div>
+
+  <div id="obs-pop">
+    <div class="oi" id="oi"></div>
+    <div class="ot">Observation</div>
+    <div class="ox" id="ox"></div>
+    <span class="oc" onclick="closeObs()">[ TAP TO DISMISS ]</span>
+  </div>
+
+  <div id="setup-box">
+    <div class="sl" id="sl">STEP 1 OF 3</div>
+    <div class="st" id="st">Kenji reviews his checklist one final time. Tap it.</div>
+    <div class="sdots">
+      <div class="sd active" id="dot1"></div>
+      <div class="sd" id="dot2"></div>
+      <div class="sd" id="dot3"></div>
+    </div>
+  </div>
+
+  <div id="collapse-box" onclick="collapseNext()">
+    <div class="cl" id="cl">THE COLLAPSE</div>
+    <div class="ct" id="ct">The 6:52 Express rounds the bend. Right on schedule.</div>
+    <div class="ca">TAP TO CONTINUE ›</div>
+  </div>
+
+  <div id="quiet-box">
+    <div class="ql">The Quiet Moment</div>
+    <div class="qx" id="qx">Platform 3. 6:53am. The express has passed. So has the plan.</div>
+  </div>
+
+  <div id="end-screen">
+    <div class="et">Episode Complete</div>
+    <div class="en">"Wrong Train"</div>
+    <div class="es">Episode 01 — Sannomiya Station, 6:47am</div>
+    <div class="obs-sum">
+      <div class="obs-sum-t">Observations Collected</div>
+      <div class="oi2" id="eo-clock">The station clock reads 6:47. Five minutes.</div>
+      <div class="oi2" id="eo-salaryman">The salaryman's suitcase wheel squeaks on the left.</div>
+      <div class="oi2" id="eo-busker">The busker is playing "Yesterday" incorrectly.</div>
+      <div class="oi2" id="eo-child">The child's ice cream is already beginning to lean.</div>
+      <div class="oi2" id="eo-pigeon">One pigeon. Same pigeon. Third time this week.</div>
+    </div>
+    <div class="eq">"He did not expect to accept a tissue from a stranger.<br>He did not expect to say thank you.<br>He did not expect to mean it."</div>
+    <button class="rbtn" onclick="restartGame()">↺ Play Again</button>
+  </div>
+
+  <div id="trans">
+    <div>
+      <div class="tn"  id="tn"></div>
+      <div class="tnm" id="tnm"></div>
+      <div class="tnd" id="tnd"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ═══════════════════════════════════════════════════════
+// THREE.JS CORE
+// ═══════════════════════════════════════════════════════
+const W = 375, H = 656;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+renderer.setPixelRatio(1); // intentional lo-fi pixel density
+renderer.setSize(W, H);
+renderer.setClearColor(0x090e1a);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.useLegacyLights = true; // PS2-era flat lighting, not physical
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x090e1a, 0.022); // lighter fog for corridor depth visibility
+scene.background = new THREE.Color(0x090e1a);
+
+const camera = new THREE.PerspectiveCamera(72, W / H, 0.1, 80);
+// Camera looks ALONG the platform (−X direction) — classic one-point corridor perspective.
+// Camera stands at the right end of the platform looking left down the corridor.
+// X = depth (lower = further), Z = horizontal spread, Y = vertical.
+const CAM_BASES = {
+  1: { pos:[6.5, 1.8,  0.0], look:[0.5, 0.9,  0.0] }, // Phase 1 — ground-level, Kenji in corridor
+  2: { pos:[7.2, 3.1,  0.0], look:[0.5, 1.0,  0.0] }, // Phase 2 — elevated wide survey
+  3: { pos:[6.5, 1.8,  0.0], look:[0.5, 0.9,  0.0] }, // Phase 3 — same as Phase 1
+  4: { pos:[6.2, 2.0,  0.5], look:[0.5, 1.0,  0.5] }, // Phase 4 — slight tilt for drama
+  5: { pos:[-0.5, 1.7, -2.0], look:[-2.0, 0.9, 1.5] } // Phase 5 — bench quiet moment
+};
+let camBase   = { pos: new THREE.Vector3(6.5, 1.8, 0.0), look: new THREE.Vector3(0.5, 0.9, 0.0) };
+let camTarget = { pos: new THREE.Vector3(6.5, 1.8, 0.0), look: new THREE.Vector3(0.5, 0.9, 0.0) };
+camera.position.copy(camBase.pos);
+camera.lookAt(camBase.look);
+
+// Mouse / device orientation parallax
+const mx = { tx:0, ty:0, x:0, y:0 }; // target and current offset
+document.getElementById('game').addEventListener('mousemove', e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  mx.tx = ((e.clientX - r.left) / W * 2 - 1) * 0.45;
+  mx.ty = ((e.clientY - r.top)  / H * 2 - 1) * -0.18;
+});
+if (typeof DeviceOrientationEvent !== 'undefined') {
+  window.addEventListener('deviceorientation', e => {
+    if (e.gamma != null) mx.tx = (e.gamma / 25) * 0.5;
+    if (e.beta  != null) mx.ty = ((e.beta - 30) / 25) * 0.25;
+  });
+}
+let touchStartX = 0, touchStartY = 0;
+document.getElementById('game').addEventListener('touchstart', e => {
+  touchStartX = e.touches[0].clientX; touchStartY = e.touches[0].clientY;
+}, { passive: true });
+document.getElementById('game').addEventListener('touchmove', e => {
+  mx.tx = ((e.touches[0].clientX - touchStartX) / 120);
+  mx.ty = ((e.touches[0].clientY - touchStartY) / 120) * -1;
+  mx.tx = Math.max(-0.6, Math.min(0.6, mx.tx));
+  mx.ty = Math.max(-0.3, Math.min(0.3, mx.ty));
+}, { passive: true });
+
+// ═══════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════
+const MAT  = (c, em, ei) => new THREE.MeshLambertMaterial({
+  color: c, flatShading: true,
+  ...(em  !== undefined ? { emissive: em, emissiveIntensity: ei||1 } : {})
+});
+const MMAT = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+const B    = (w,h,d)   => new THREE.BoxGeometry(w,h,d);
+const CYL  = (r,h,s)   => new THREE.CylinderGeometry(r,r,h,s||6);
+const SPH  = (r,w,h)   => new THREE.SphereGeometry(r,w||5,h||4);
+const CONE = (r,h,s)   => new THREE.ConeGeometry(r,h,s||5);
+
+function mesh(geo, mat, parent, pos, rot) {
+  const m = new THREE.Mesh(geo, mat);
+  if (pos) m.position.set(...pos);
+  if (rot) m.rotation.set(...rot);
+  if (parent) parent.add(m);
+  return m;
+}
+function box(w,h,d, col, parent, pos, rot) {
+  return mesh(B(w,h,d), MMAT(col), parent, pos, rot);
+}
+
+// ═══════════════════════════════════════════════════════
+// ENVIRONMENT — night platform (from reference images)
+// ═══════════════════════════════════════════════════════
+function buildEnvironment() {
+  const env = new THREE.Group();
+  scene.add(env);
+
+  // ── Platform surface (dark concrete) — receives shadows from characters ──
+  const floor = box(24, 0.32, 6.0, 0x383c48, env, [0,-0.16,-0.5]);
+  floor.receiveShadow = true;
+  // Platform front edge lip
+  box(24, 0.22, 0.16, 0x2a2e3a, env, [0,-0.11,-3.24]);
+  // Platform back wall (against station)
+  box(24, 3.2, 0.22, 0x1e2028, env, [0, 1.6, 2.72]);
+
+  // ── Yellow/orange tactile strip ──
+  box(24, 0.05, 0.52, 0xc89018, env, [0, 0.025, -2.25]);
+  // Tactile bumps (rows of small boxes)
+  for (let x = -11; x <= 11; x += 0.55) {
+    for (let z = -2.0; z >= -2.46; z -= 0.26) {
+      box(0.08, 0.04, 0.08, 0xb07810, env, [x, 0.05, z]);
+    }
+  }
+
+  // ── Train tracks (below platform) ──
+  // Track bed gravel
+  box(24, 0.28, 2.8, 0x2a2820, env, [0,-0.64,-4.0]);
+  // Rails
+  box(24, 0.07, 0.1, 0x58606e, env, [0,-0.40,-3.45]);
+  box(24, 0.07, 0.1, 0x58606e, env, [0,-0.40,-4.45]);
+  // Sleepers
+  for (let x = -11.5; x <= 11.5; x += 0.72) {
+    box(0.16, 0.08, 1.2, 0x3e2e1e, env, [x,-0.46,-3.95]);
+  }
+  // Track gap / concrete below platform
+  box(24, 0.6, 0.8, 0x222430, env, [0,-0.3,-3.05], [0,0,0]);
+
+  // ── Platform columns (structural) ──
+  const colPos = [-8,-5,-2,1,4,7,10];
+  colPos.forEach(x => {
+    box(0.22, 4.0, 0.22, 0x252830, env, [x, 2.0, 1.8]);
+  });
+
+  // ── Roof ── (overhead steel structure)
+  // Main ceiling panel
+  box(26, 0.18, 6.8, 0x1c1e26, env, [0, 4.1, -0.5]);
+  // Roof fascia (front edge facing tracks)
+  box(26, 0.35, 0.16, 0x181a20, env, [0, 3.85, -3.4]);
+  // Roof back edge
+  box(26, 0.25, 0.16, 0x181a20, env, [0, 4.0,  2.8]);
+  // Cross-beams (along Z, span columns)
+  colPos.forEach(x => {
+    box(0.14, 0.14, 6.2, 0x1a1c22, env, [x, 4.0, -0.5]);
+  });
+  // Main ridge beam along X
+  box(26, 0.2, 0.18, 0x1a1c22, env, [0, 4.12, -0.5]);
+  // Secondary longitudinal beams
+  for (let z of [-1.5, 0.8]) {
+    box(26, 0.1, 0.12, 0x1c1e24, env, [0, 3.92, z]);
+  }
+
+  // ── Pendant fluorescent lights ──
+  const lightXs = [-7, -4, -1, 2, 5, 8];
+  lightXs.forEach(x => buildPendantLight(env, x));
+
+  // ── Station bench ──
+  buildBench(env, -2.0, 1.5);
+
+  // ── Station name sign on column ──
+  buildStationSign(env, -2.5);
+
+  // ── Platform clock ──
+  buildClock(env, -1.5);
+
+  // ── Vending machine ──
+  buildVendingMachine(env, -7.8);
+
+  // ── Wall tile pattern (back wall) ──
+  // Large tile grid effect using alternating dark boxes
+  for (let x = -11; x <= 11; x += 1.6) {
+    for (let y = 0.2; y <= 3.8; y += 0.88) {
+      const shade = ((Math.floor(x/1.6) + Math.floor(y/0.88)) % 2 === 0) ? 0x1e2028 : 0x1a1c22;
+      box(1.54, 0.82, 0.06, shade, env, [x, y, 2.72]);
+    }
+  }
+  // White grout lines horizontal
+  for (let y = 0.16; y <= 4.2; y += 0.88) {
+    box(24, 0.05, 0.07, 0x3a3e48, env, [0, y, 2.72]);
+  }
+  // White grout lines vertical
+  for (let x = -10.2; x <= 10.8; x += 1.6) {
+    box(0.05, 4.0, 0.07, 0x3a3e48, env, [x, 2.0, 2.72]);
+  }
+
+  // ── Platform number sign "3" (prominent, on central column) ──
+  box(0.72, 0.72, 0.10, 0x003388, env, [0, 2.8, 1.72]);       // blue backing
+  box(0.70, 0.70, 0.08, 0xffffff, env, [0, 2.8, 1.76]);       // white face
+  box(0.60, 0.64, 0.02, 0x003388, env, [0, 2.8, 1.79]);       // number field
+  // "3" shape from boxes
+  box(0.28, 0.06, 0.03, 0xffffff, env, [0,   3.02, 1.81]);    // top bar
+  box(0.28, 0.06, 0.03, 0xffffff, env, [0,   2.80, 1.81]);    // mid bar
+  box(0.28, 0.06, 0.03, 0xffffff, env, [0,   2.58, 1.81]);    // bottom bar
+  box(0.06, 0.24, 0.03, 0xffffff, env, [0.12, 2.91, 1.81]);   // right top
+  box(0.06, 0.24, 0.03, 0xffffff, env, [0.12, 2.69, 1.81]);   // right bottom
+
+  // ── Large departure/arrival board ──
+  box(3.2, 0.80, 0.12, 0x080c14, env, [-5.0, 3.1, 1.72]);     // board body
+  box(3.2, 0.06, 0.13, 0x1a2a4a, env, [-5.0, 3.52, 1.72]);    // top trim
+  box(3.2, 0.06, 0.13, 0x1a2a4a, env, [-5.0, 2.70, 1.72]);    // bottom trim
+  // LED display dots (rows of emissive points)
+  const bmg = MAT(0x88cc44, 0x88cc44, 0.8);
+  for (let bx = -6.4; bx <= -3.6; bx += 0.22) {
+    for (let by = 2.78; by <= 3.42; by += 0.18) {
+      mesh(B(0.06,0.05,0.02), bmg, env, [bx, by, 1.79]);
+    }
+  }
+  // Arrival time label boxes (simulate text rows)
+  box(1.0, 0.08, 0.03, 0xffffff, env, [-5.5, 3.15, 1.80]);
+  box(0.6, 0.06, 0.03, 0xaaaaaa, env, [-5.1, 2.95, 1.80]);
+  box(0.8, 0.06, 0.03, 0x88cc44, env, [-5.3, 2.78, 1.80]);
+
+  // ── Advertisement posters on wall ──
+  // Poster 1 (beverage ad — warm orange tones)
+  box(1.2, 1.6, 0.08, 0xc87830, env, [4.5, 1.8, 2.68]);
+  box(1.1, 0.3, 0.09, 0x3a1808, env, [4.5, 2.42, 2.68]);    // headline bar
+  box(1.1, 0.9, 0.09, 0xe09040, env, [4.5, 1.72, 2.68]);    // product image area
+  box(1.1, 0.24, 0.09, 0xf0e8d0, env, [4.5, 1.08, 2.68]);   // copy area
+  // Poster 2 (transit — blue/white)
+  box(1.0, 1.4, 0.08, 0x1a3870, env, [2.8, 1.9, 2.68]);
+  box(1.0, 0.26, 0.09, 0x2255aa, env, [2.8, 2.46, 2.68]);
+  box(0.9, 0.80, 0.09, 0x2a4888, env, [2.8, 1.88, 2.68]);
+  box(0.9, 0.22, 0.09, 0xeeeeff, env, [2.8, 1.22, 2.68]);
+  // Poster 3 (gray — smaller notice)
+  box(0.8, 0.6, 0.08, 0xe8e4dc, env, [-4.5, 1.5, 2.68]);
+  box(0.7, 0.08, 0.09, 0x2255aa, env, [-4.5, 1.74, 2.68]);
+  box(0.65, 0.30, 0.09, 0xcccccc, env, [-4.5, 1.52, 2.68]);
+
+  // ── PA speakers on columns ──
+  const colPos2 = [-8, -5, -2, 1, 4, 7];
+  colPos2.forEach(x => {
+    box(0.28, 0.18, 0.10, 0x2a2c32, env, [x, 3.2, 1.82]);       // speaker box
+    box(0.24, 0.14, 0.04, 0x181a20, env, [x, 3.2, 1.87]);       // grille
+    // Grille lines
+    for (let sx = x-0.09; sx <= x+0.10; sx += 0.06) {
+      box(0.02, 0.12, 0.03, 0x303038, env, [sx, 3.2, 1.88]);
+    }
+  });
+
+  // ── Boarding zone markers on platform floor ──
+  for (let x = -9; x <= 9; x += 4.5) {
+    // Yellow zone footprints
+    box(0.36, 0.02, 0.22, 0xc89018, env, [x, 0.02, -1.0]);    // front
+    box(0.36, 0.02, 0.22, 0xc89018, env, [x, 0.02, -1.4]);    // rear
+    // Zone number tile
+    box(0.28, 0.02, 0.28, 0x303448, env, [x, 0.02, -0.6]);
+  }
+
+  // ── Platform edge warning stripe ──
+  box(24, 0.02, 0.12, 0xc89018, env, [0, 0.02, -2.75]);       // extra edge line
+
+  // ── Safety yellow line (secondary) ──
+  box(24, 0.02, 0.06, 0xc8a018, env, [0, 0.02, -1.9]);
+
+  // ── Overhead directional signs (hanging from beams) ──
+  box(1.8, 0.34, 0.06, 0x2255aa, env, [-3.5, 3.5,  0.2]);    // exit sign
+  box(1.8, 0.06, 0.07, 0x1a3878, env, [-3.5, 3.68, 0.2]);
+  box(1.8, 0.06, 0.07, 0x1a3878, env, [-3.5, 3.33, 0.2]);
+  box(0.04, 0.32, 0.04, 0x2a2c32, env, [-3.5, 3.68, 0.2]);   // hanging rod
+  // Arrow shapes on sign
+  box(0.9, 0.08, 0.07, 0xffffff, env, [-3.5, 3.50, 0.2]);     // horizontal bar
+  box(0.08, 0.20, 0.07, 0xffffff, env, [-4.2, 3.50, 0.2]);    // arrow tip vertical
+  box(0.12, 0.08, 0.07, 0xffffff, env, [-4.25, 3.55, 0.2], [0,0, Math.PI/4]); // arrowhead diagonal
+
+  // ── Extra ambient lamp wall fixtures (low, every 3 units) ──
+  for (let x = -10; x <= 10; x += 3.0) {
+    box(0.22, 0.10, 0.14, 0x282a32, env, [x, 0.45, 2.65]);  // fixture body
+    const wl = MAT(0xfff0c0, 0xfff0c0, 0.6);
+    mesh(B(0.16,0.06,0.06), wl, env, [x, 0.45, 2.72]);      // glow face
+    const ptW = new THREE.PointLight(0xfff0d0, 0.4, 3.0, 2.0);
+    ptW.position.set(x, 0.5, 2.6);
+    env.add(ptW);
+  }
+
+  // ── Stars (background particles) ──
+  buildStars();
+
+  // ── Distant city lights through track gap ──
+  // Dark sky beyond tracks
+  box(40, 0.2, 28, 0x0d1018, env, [0,-0.9,-14]);
+  // Distant opposite platform
+  box(26, 0.28, 3.0, 0x2a2e38, env, [0,-0.14,-6.8]);
+  box(26, 2.8, 0.2, 0x181c22, env, [0, 1.4, -8.2]);
+  // City building silhouettes far background
+  const bldgData = [
+    [-18, 3.5, -12], [-14, 5.0, -13], [-10, 2.8, -11], [-6, 6.2, -14],
+    [ -2, 4.0, -12], [  2, 3.0, -13], [  6, 5.5, -12], [ 10, 2.5, -11],
+    [ 14, 4.2, -13], [ 18, 3.8, -12],
+  ];
+  bldgData.forEach(([bx, bh, bz]) => {
+    box(1.8, bh, 1.0, 0x111420, env, [bx, bh/2, bz]);
+    // Small lit windows
+    for (let wy = 0.8; wy < bh - 0.4; wy += 1.1) {
+      for (let wx = -0.5; wx <= 0.5; wx += 0.6) {
+        if (Math.random() > 0.45) {
+          const wmg = MAT(0xffe8a0, 0xffe8a0, 0.7);
+          mesh(B(0.2, 0.18, 0.06), wmg, env, [bx+wx, wy, bz+0.54]);
+        }
+      }
+    }
+  });
+
+  return env;
+}
+
+function buildPendantLight(parent, x) {
+  // Hanging rod
+  box(0.04, 0.55, 0.04, 0x2a2c32, parent, [x, 3.78, -0.3]);
+  // Light housing (emissive white)
+  const housing = mesh(B(0.2, 0.42, 0.14),
+    MAT(0xfff8e8, 0xfff8e8, 1.0), parent, [x, 3.52, -0.3]);
+  // PointLight underneath — warm fluorescent station light, strong for dramatic shadows
+  const pt = new THREE.PointLight(0xffe8b0, 4.5, 6.0, 2.0);
+  pt.position.set(x, 3.1, -0.3);
+  parent.add(pt);
+  // Light glow cap (top)
+  mesh(B(0.24, 0.06, 0.18), MAT(0x282a32, 0,0), parent, [x, 3.75, -0.3]);
+}
+
+function buildBench(parent, x, z) {
+  // Seat slats
+  for (let i = 0; i < 3; i++) {
+    box(1.6, 0.07, 0.12, 0x7a5c38, parent, [x, 0.72, z + i*0.14 - 0.14]);
+  }
+  // Seat frame
+  box(1.6, 0.06, 0.5, 0x4a3820, parent, [x, 0.66, z]);
+  // Legs
+  [[-0.65,-0.1],[0.65,-0.1],[-0.65,0.2],[0.65,0.2]].forEach(([lx,lz]) => {
+    box(0.06, 0.7, 0.06, 0x3a2c18, parent, [x+lx, 0.35, z+lz]);
+  });
+  // Backrest slats
+  for (let i = 0; i < 2; i++) {
+    box(1.6, 0.06, 0.1, 0x7a5c38, parent, [x, 1.05 + i*0.18, z+0.22]);
+  }
+  // Backrest support
+  box(0.06, 0.42, 0.28, 0x3a2c18, parent, [x-0.65, 0.9, z+0.22]);
+  box(0.06, 0.42, 0.28, 0x3a2c18, parent, [x+0.65, 0.9, z+0.22]);
+}
+
+function buildStationSign(parent, x) {
+  // Sign board (blue-and-white Japanese station sign style)
+  box(1.4, 0.55, 0.08, 0xf5f5f0, parent, [x, 2.5, 1.72]);
+  box(1.4, 0.08, 0.09, 0x2255aa, parent, [x, 2.22, 1.72]); // blue stripe
+  // Mount
+  box(0.06, 0.4, 0.06, 0x2a2c32, parent, [x, 2.26, 1.72]);
+}
+
+function buildClock(parent, x) {
+  // Clock face
+  mesh(CYL(0.3, 0.06, 12), MAT(0xf0ede0, 0,0), parent, [x, 2.3, 1.72], [-Math.PI/2,0,0]);
+  // Clock rim
+  mesh(new THREE.TorusGeometry(0.3, 0.04, 4, 12), MAT(0x888888,0,0), parent, [x, 2.3, 1.68], [-Math.PI/2,0,0]);
+  // Hour / minute hands (dark boxes)
+  box(0.03, 0.22, 0.02, 0x1a1a1a, parent, [x, 2.33, 1.67], [0,0, Math.PI/4]);   // ~10:50 time
+  box(0.02, 0.18, 0.02, 0x1a1a1a, parent, [x+0.06, 2.38, 1.67], [0,0,-Math.PI/6]);
+}
+
+function buildVendingMachine(parent, x) {
+  box(0.7, 1.6, 0.45, 0x1a3a5a, parent, [x, 0.8, 1.8]);
+  box(0.68, 0.8, 0.06, 0x0a2040, parent, [x, 1.0, 2.03]);
+  // Product windows (glowing rectangles)
+  const gm = MAT(0x4488cc, 0x4488cc, 0.5);
+  [[0.14,1.1],[-.14,1.1],[0.14,0.9],[-.14,0.9],[0.14,0.7],[-.14,0.7]].forEach(([ox,oy]) => {
+    mesh(B(0.16,0.14,0.02), gm, parent, [x+ox, oy, 2.04]);
+  });
+}
+
+function buildStars() {
+  const geo = new THREE.BufferGeometry();
+  const pos = [];
+  for (let i = 0; i < 280; i++) {
+    pos.push((Math.random()-0.5)*55, 5+Math.random()*18, -4-Math.random()*32);
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color:0xffffff, size:0.06, sizeAttenuation:true })));
+}
+
+// ═══════════════════════════════════════════════════════
+// LIGHTING
+// ═══════════════════════════════════════════════════════
+function buildLighting() {
+  // Very dark ambient — dramatic PS2 nighttime contrast
+  scene.add(new THREE.AmbientLight(0x151e30, 0.30));
+
+  // Strong overhead key light (near-vertical) — casts crisp character shadows onto platform floor
+  const dir = new THREE.DirectionalLight(0xb8d0f0, 1.8);
+  dir.position.set(1, 14, 1);
+  dir.castShadow = true;
+  dir.shadow.mapSize.width  = 1024;
+  dir.shadow.mapSize.height = 1024;
+  dir.shadow.camera.near    = 0.5;
+  dir.shadow.camera.far     = 35;
+  dir.shadow.camera.left    = -10;
+  dir.shadow.camera.right   =  10;
+  dir.shadow.camera.top     =   8;
+  dir.shadow.camera.bottom  =  -4;
+  dir.shadow.bias           = -0.003;
+  scene.add(dir);
+
+  // Warm station-interior bounce fill from back wall
+  const wall = new THREE.DirectionalLight(0xffc890, 0.16);
+  wall.position.set(-4, 2, 6);
+  scene.add(wall);
+
+  // Cool track-side fill — faint sky reflection
+  const fill = new THREE.DirectionalLight(0x3a5080, 0.12);
+  fill.position.set(0, 4, -8);
+  scene.add(fill);
+
+  // Strong rim light — crisp silhouette edge on characters
+  const rim = new THREE.DirectionalLight(0x90bce0, 0.55);
+  rim.position.set(5, 5, -4);
+  scene.add(rim);
+}
+
+// ═══════════════════════════════════════════════════════
+// CHARACTER BUILDERS — low-poly PS2 style
+// ═══════════════════════════════════════════════════════
+
+// makeLowPolyNose — triangular prism nose, angular PS2 style
+// Position: placed at (0, brow_y - 0.09, face_z) in character local space
+function makeLowPolyNose(sk) {
+  const geo = new THREE.BufferGeometry();
+  // Vertices: triangular prism — front triangle (tip) + back triangle (root at face surface)
+  const v = new Float32Array([
+    // Front face (nose tip, protrudes forward)
+     0.00,  0.08, 0.10,  // 0: top-center (bridge)
+    -0.065,-0.06, 0.07,  // 1: bottom-left (nostril L)
+     0.065,-0.06, 0.07,  // 2: bottom-right (nostril R)
+    // Back face (nose root, flush with face surface)
+     0.00,  0.08, 0.00,  // 3: top-back
+    -0.065,-0.06, 0.00,  // 4: bottom-left-back
+     0.065,-0.06, 0.00,  // 5: bottom-right-back
+  ]);
+  const idx = new Uint16Array([
+    0, 2, 1,             // front face (CCW from +Z)
+    3, 4, 5,             // back face (CCW from -Z)
+    0, 3, 1,  1, 3, 4,  // left side (CCW from -X)
+    0, 2, 5,  0, 5, 3,  // right side (CCW from +X)
+    1, 4, 2,  2, 4, 5,  // bottom (CCW from -Y)
+  ]);
+  geo.setAttribute('position', new THREE.BufferAttribute(v, 3));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, MMAT(sk));
+  m.castShadow = true;
+  return m;
+}
+
+// Shared helper: add mesh to a group, return mesh
+function gm(group, geo, color, px,py,pz, rx,ry,rz) {
+  const m = new THREE.Mesh(geo, MMAT(color));
+  m.position.set(px||0, py||0, pz||0);
+  if (rx||ry||rz) m.rotation.set(rx||0, ry||0, rz||0);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  group.add(m);
+  return m;
+}
+
+// buildKenji — angular, tall, dark charcoal suit. Detailed PS2-style character.
+function buildKenji(standing = true) {
+  const G = new THREE.Group();
+  const SK=0xc8a480, SU=0x252934, SH=0xb8b6a0, TI=0x4a4a2e, HA=0x1a1616, PA=0x1a1c2a, SHO=0x2e2010;
+
+  // ── Head (elongated, narrower — PS2 style) ──
+  gm(G, B(0.46,0.92,0.40), SK,   0, 1.97, 0);   // taller, narrower head
+  gm(G, B(0.48,0.30,0.42), HA,   0, 2.34, 0);   // hair slab, raised to match taller head
+  gm(G, B(0.32,0.12,0.42), HA,   0, 2.16,-0.02);// side hair shade
+  // Heavy brow ridge — overhangs eyes, creates shadow cavity
+  gm(G, B(0.44,0.12,0.10), 0x887868, 0, 2.07, 0.21);
+  // Deep eye sockets (dark recessed panels)
+  gm(G, B(0.16,0.12,0.02), 0x0c0606, -0.12,1.97, 0.21);
+  gm(G, B(0.16,0.12,0.02), 0x0c0606,  0.12,1.97, 0.21);
+  // Eye whites
+  gm(G, B(0.09,0.08,0.02), 0xf0ece4, -0.11,1.97, 0.215);
+  gm(G, B(0.09,0.08,0.02), 0xf0ece4,  0.11,1.97, 0.215);
+  // Iris (dark, sharp)
+  gm(G, B(0.06,0.07,0.02), 0x180e0e, -0.11,1.97, 0.22);
+  gm(G, B(0.06,0.07,0.02), 0x180e0e,  0.11,1.97, 0.22);
+  // Nose — custom low-poly triangular prism
+  const noseK = makeLowPolyNose(0xb89070);
+  noseK.position.set(0, 1.88, 0.20);
+  G.add(noseK);
+  // Cheekbone definition (subtle dark shading)
+  gm(G, B(0.08,0.06,0.04), 0xa88060, -0.20,1.82, 0.20);
+  gm(G, B(0.08,0.06,0.04), 0xa88060,  0.20,1.82, 0.20);
+  // Mouth (thin dark slit)
+  gm(G, B(0.18,0.04,0.02), 0x3c2418,  0, 1.76, 0.21);
+  // Ear stubs
+  gm(G, B(0.05,0.14,0.05), SK, -0.25,1.95, 0.02);
+  gm(G, B(0.05,0.14,0.05), SK,  0.25,1.95, 0.02);
+  // Jaw/chin — angular
+  gm(G, B(0.40,0.26,0.38), SK,   0, 1.60, 0);
+  // Neck
+  gm(G, B(0.18,0.26,0.16), SK,   0, 1.70, 0);
+  // Collar
+  gm(G, B(0.28,0.09,0.26), SH,   0, 1.82, 0);
+
+  if (standing) {
+    // ── Body ──
+    gm(G, B(0.74,1.06,0.42), SU,  0, 1.22, 0);      // jacket
+    gm(G, B(0.26,0.88,0.44), SH,  0, 1.24, 0);      // shirt front
+    gm(G, B(0.10,0.72,0.44), TI,  0, 1.14, 0);      // tie
+    // Jacket lapels (angled)
+    gm(G, B(0.09,0.52,0.07), 0x1c2030, -0.19,1.32,-0.18, 0,0, 0.12);
+    gm(G, B(0.09,0.52,0.07), 0x1c2030,  0.19,1.32,-0.18, 0,0,-0.12);
+    // Jacket pocket (left breast)
+    gm(G, B(0.12,0.08,0.03), SH, -0.22,1.46, 0.22);
+    // Button row hint
+    gm(G, B(0.04,0.04,0.03), 0x444450, 0, 1.30, 0.22);
+    gm(G, B(0.04,0.04,0.03), 0x444450, 0, 1.18, 0.22);
+    gm(G, B(0.04,0.04,0.03), 0x444450, 0, 1.06, 0.22);
+    // Arms
+    gm(G, B(0.21,0.92,0.22), SU, -0.48,1.24,0,  0,0, 0.06);
+    gm(G, B(0.21,0.92,0.22), SU,  0.48,1.24,0,  0,0,-0.06);
+    // Cuffs
+    gm(G, B(0.22,0.08,0.22), SH, -0.48,0.79,0);
+    gm(G, B(0.22,0.08,0.22), SH,  0.48,0.79,0);
+    // Hands
+    gm(G, B(0.20,0.20,0.18), SK, -0.49,0.70,0);
+    gm(G, B(0.20,0.20,0.18), SK,  0.49,0.70,0);
+    // Trousers
+    gm(G, B(0.28,0.94,0.28), PA, -0.20,0.62, 0);
+    gm(G, B(0.28,0.94,0.28), PA,  0.20,0.62, 0);
+    // Trouser crease line
+    gm(G, B(0.03,0.88,0.03), 0x151820, -0.20,0.62, 0.13);
+    gm(G, B(0.03,0.88,0.03), 0x151820,  0.20,0.62, 0.13);
+    // Shoes
+    gm(G, B(0.28,0.14,0.44), SHO, -0.20,0.11, 0.10);
+    gm(G, B(0.28,0.14,0.44), SHO,  0.20,0.11, 0.10);
+    // Shoe toe cap
+    gm(G, B(0.24,0.06,0.12), 0x1e1008, -0.20,0.16, 0.30);
+    gm(G, B(0.24,0.06,0.12), 0x1e1008,  0.20,0.16, 0.30);
+    // Briefcase (right hand, leather)
+    gm(G, B(0.46,0.34,0.10), 0x523214,  0.68,0.58, 0.05);
+    gm(G, B(0.22,0.08,0.06), 0x321c08,  0.68,0.78, 0.05); // handle
+    gm(G, B(0.44,0.02,0.10), 0x3a2010,  0.68,0.45, 0.05); // bottom edge
+    gm(G, B(0.02,0.30,0.08), 0x3a2010,  0.90,0.58, 0.05); // clasp
+  } else {
+    // ── Sitting pose ──
+    gm(G, B(0.74,0.98,0.42), SU,  0, 1.12, 0);
+    gm(G, B(0.26,0.82,0.44), SH,  0, 1.14, 0);
+    gm(G, B(0.10,0.67,0.44), TI,  0, 1.04, 0);
+    gm(G, B(0.09,0.50,0.07), 0x1c2030, -0.19,1.26,-0.18, 0,0, 0.12);
+    gm(G, B(0.09,0.50,0.07), 0x1c2030,  0.19,1.26,-0.18, 0,0,-0.12);
+    gm(G, B(0.21,0.84,0.22), SU, -0.48,1.14, 0);
+    gm(G, B(0.21,0.84,0.22), SU,  0.48,1.14, 0);
+    gm(G, B(0.22,0.08,0.22), SH, -0.48,0.73, 0);
+    gm(G, B(0.22,0.08,0.22), SH,  0.48,0.73, 0);
+    gm(G, B(0.20,0.18,0.18), SK, -0.48,0.66, 0);
+    gm(G, B(0.20,0.18,0.18), SK,  0.48,0.66, 0);
+    // Legs (horizontal — sitting)
+    gm(G, B(0.28,0.28,0.90), PA, -0.20,0.62, 0.36, 0,0,0);
+    gm(G, B(0.28,0.28,0.90), PA,  0.20,0.62, 0.36);
+    gm(G, B(0.28,0.14,0.40), SHO, -0.20,0.48, 0.88);
+    gm(G, B(0.28,0.14,0.40), SHO,  0.20,0.48, 0.88);
+  }
+  return G;
+}
+
+// buildSalaryman — similar suit, surprised pose
+function buildSalaryman() {
+  const G = new THREE.Group();
+  const SK=0xc09060, SU=0x24283a, SH=0xe8e4d0, PA=0x181c2a, SHO=0x282018;
+  gm(G, B(0.46,0.86,0.38), SK,  0,1.90,0); // elongated head
+  gm(G, B(0.48,0.24,0.40), 0x1a1818,  0,2.22,0); // hair, raised
+  gm(G, B(0.44,0.12,0.08), 0x988060,  0,1.98,0.20); // heavy brow ridge
+  gm(G, B(0.14,0.11,0.02), 0x201010, -0.12,1.90,0.20); // deep eye sockets
+  gm(G, B(0.14,0.11,0.02), 0x201010,  0.12,1.90,0.20);
+  gm(G, B(0.08,0.08,0.02), 0xf0e8d0, -0.10,1.90,0.205); // whites
+  gm(G, B(0.08,0.08,0.02), 0xf0e8d0,  0.10,1.90,0.205);
+  // Nose prism
+  const noseS = makeLowPolyNose(0xa88055);
+  noseS.position.set(0, 1.80, 0.19);
+  G.add(noseS);
+  gm(G, B(0.16,0.04,0.02), 0x3c2418,  0,1.69,0.20); // mouth
+  gm(G, B(0.38,0.22,0.36), SK,  0,1.56,0); // jaw
+  gm(G, B(0.18,0.18,0.16), SK,  0,1.66,0); // neck
+  gm(G, B(0.68,0.98,0.38), SU,  0,1.15,0);
+  gm(G, B(0.22,0.82,0.40), SH,  0,1.18,0);
+  gm(G, B(0.10,0.65,0.41), 0x484040,  0,1.06,0); // tie
+  // Arms raised slightly (phone call)
+  gm(G, B(0.19,0.86,0.21), SU, -0.44,1.18,0,  0,0, 0.12);
+  gm(G, B(0.19,0.86,0.21), SU,  0.44,1.18,0,  0,0,-0.38); // raised arm (phone)
+  gm(G, B(0.18,0.18,0.16), SK, -0.46,0.70,0);
+  gm(G, B(0.18,0.18,0.16), SK,  0.42,1.05,0.16); // hand near ear
+  // Phone
+  gm(G, B(0.09,0.17,0.04), 0x101018,  0.40,1.10,0.22);
+  gm(G, B(0.24,0.88,0.24), PA, -0.19,0.61,0);
+  gm(G, B(0.24,0.88,0.24), PA,  0.19,0.61,0);
+  gm(G, B(0.26,0.12,0.36), SHO, -0.19,0.10, 0.06);
+  gm(G, B(0.26,0.12,0.36), SHO,  0.19,0.10, 0.06);
+  // Briefcase (left hand, slightly dragged)
+  gm(G, B(0.42,0.30,0.10), 0x503018, -0.62,0.55, 0.06);
+  return G;
+}
+
+// buildGirl — small child, purple dress, ice cream
+function buildGirl() {
+  const G = new THREE.Group();
+  const s=0.72; // child scale
+  const SK=0xe0c090, DR=0x5a3870, HA=0x1a1818, SHO=0x282020;
+  gm(G, B(0.40*s,0.74*s,0.34*s), SK,  0,1.54*s,0); // taller, rounder child head
+  gm(G, B(0.42*s,0.24*s,0.36*s), HA,  0,1.84*s,0); // hair, raised
+  gm(G, B(0.36*s,0.09*s,0.07*s), 0xa09070,  0,1.63*s,0.18*s); // brow
+  gm(G, B(0.11*s,0.09*s,0.02*s), 0x201010, -0.09*s,1.56*s,0.17*s); // eye sockets
+  gm(G, B(0.11*s,0.09*s,0.02*s), 0x201010,  0.09*s,1.56*s,0.17*s);
+  gm(G, B(0.07*s,0.07*s,0.02*s), 0xf0e8d8, -0.08*s,1.56*s,0.175*s); // eye whites
+  gm(G, B(0.07*s,0.07*s,0.02*s), 0xf0e8d8,  0.08*s,1.56*s,0.175*s);
+  // Small child nose prism
+  const noseG = makeLowPolyNose(0xd0a878);
+  noseG.scale.set(s*0.75, s*0.75, s*0.75);
+  noseG.position.set(0, 1.46*s, 0.17*s);
+  G.add(noseG);
+  gm(G, B(0.38*s,0.22*s,0.32*s), SK,  0,1.28*s,0); // lower face/neck
+  // Body (dress — extends to mid-thigh)
+  gm(G, B(0.60*s,0.88*s,0.36*s), DR,  0,0.96*s,0);
+  // Arms
+  gm(G, B(0.16*s,0.70*s,0.18*s), DR, -0.38*s,0.96*s,0,  0,0, 0.08);
+  gm(G, B(0.16*s,0.70*s,0.18*s), DR,  0.38*s,0.96*s,0,  0,0,-0.12); // holding ice cream
+  gm(G, B(0.16*s,0.16*s,0.14*s), SK, -0.40*s,0.56*s,0);
+  gm(G, B(0.16*s,0.16*s,0.14*s), SK,  0.42*s,0.60*s,0.08*s); // hand forward
+  // Legs (skirt covers)
+  gm(G, B(0.20*s,0.58*s,0.20*s), 0x302038, -0.14*s,0.36*s,0);
+  gm(G, B(0.20*s,0.58*s,0.20*s), 0x302038,  0.14*s,0.36*s,0);
+  gm(G, B(0.22*s,0.10*s,0.30*s), SHO, -0.14*s,0.07*s, 0.05*s);
+  gm(G, B(0.22*s,0.10*s,0.30*s), SHO,  0.14*s,0.07*s, 0.05*s);
+  // Ice cream cone
+  mesh(CONE(0.07,0.22,5), MMAT(0x9a7040), G, [0.44*s, 0.82*s, 0.20*s], [Math.PI,0,0.3]);
+  // Scoop (very low-poly sphere)
+  gm(G, SPH(0.10,5,4), 0xf0e8d0,  0.40*s,1.00*s,0.22*s);
+  return G;
+}
+
+// buildBusker — sitting on stool, playing guitar, casual clothes
+function buildBusker() {
+  const G = new THREE.Group();
+  const SK=0xd0b888, BO=0x323252, PA=0x28203c, SHO=0x2c1e10;
+  // ── Head (elongated) ──
+  gm(G, B(0.44,0.82,0.36), SK,  0, 1.62, 0);
+  gm(G, B(0.46,0.26,0.38), 0x3a2a10,  0, 1.94, 0); // hair raised
+  gm(G, B(0.32,0.18,0.40), 0x2e2208,  0, 1.84, 0); // messy hair front
+  gm(G, B(0.42,0.12,0.08), 0xb09068,  0, 1.70, 0.19); // heavy brow
+  gm(G, B(0.14,0.11,0.02), 0x180808, -0.11,1.63, 0.19); // deep sockets
+  gm(G, B(0.14,0.11,0.02), 0x180808,  0.11,1.63, 0.19);
+  gm(G, B(0.08,0.08,0.02), 0xece8e0, -0.09,1.63, 0.195); // whites
+  gm(G, B(0.08,0.08,0.02), 0xece8e0,  0.09,1.63, 0.195);
+  // Nose prism
+  const noseB = makeLowPolyNose(0xad8858);
+  noseB.position.set(0, 1.54, 0.18);
+  G.add(noseB);
+  gm(G, B(0.15,0.04,0.02), 0x402818,  0, 1.44, 0.19); // mouth
+  gm(G, B(0.40,0.22,0.34), SK,  0, 1.28, 0); // jaw
+  gm(G, B(0.16,0.20,0.16), SK,  0, 1.36, 0); // neck
+  // ── Body ──
+  gm(G, B(0.68,0.90,0.38), BO,  0, 1.00, 0);
+  // Hoodie center stripe
+  gm(G, B(0.12,0.82,0.40), 0x282844,  0, 1.02, 0);
+  // Pocket
+  gm(G, B(0.28,0.22,0.04), 0x2c2848, 0, 0.74, 0.20);
+  // Arms (guitar playing position)
+  gm(G, B(0.18,0.76,0.20), BO, -0.44,1.00,0,  0,0, 0.42); // strumming arm
+  gm(G, B(0.18,0.76,0.20), BO,  0.44,1.00,0,  0,0,-0.14); // fretting arm
+  gm(G, B(0.17,0.16,0.15), SK, -0.30,0.64, 0.26); // strumming hand
+  gm(G, B(0.17,0.16,0.15), SK,  0.56,0.98, 0.14); // fretting hand
+  // ── Legs ──
+  gm(G, B(0.24,0.24,0.84), PA, -0.18,0.50, 0.30);
+  gm(G, B(0.24,0.24,0.84), PA,  0.18,0.50, 0.30);
+  gm(G, B(0.26,0.12,0.34), SHO, -0.18,0.38, 0.76);
+  gm(G, B(0.26,0.12,0.34), SHO,  0.18,0.38, 0.76);
+  // ── Guitar ──
+  gm(G, B(0.48,0.54,0.14), 0x8a4e1e, -0.04, 0.90, 0.22); // body
+  gm(G, B(0.20,0.52,0.10), 0x7a4018, -0.04, 0.90, 0.22); // body highlight
+  gm(G, B(0.08,0.88,0.08), 0x6a3c18, -0.04, 1.34, 0.10, 0,0, 0.28); // neck
+  gm(G, B(0.18,0.14,0.06), 0x5a3010, -0.04, 1.74, 0.04, 0,0, 0.28); // headstock
+  gm(G, B(0.34,0.42,0.02), 0xc8bc88, -0.04, 0.90, 0.30); // strings area
+  // Sound hole (dark circle approximated)
+  gm(G, B(0.18,0.18,0.04), 0x1a0e04, -0.04, 0.96, 0.30);
+  // ── Stool ──
+  gm(G, B(0.50,0.04,0.42), 0x4a3820,  0, 0.74, 0.10); // seat
+  gm(G, B(0.06,0.06,0.36), 0x3a2c18,  0, 0.74, 0.10); // seat brace
+  gm(G, B(0.04,0.78,0.04), 0x3a2c18, -0.20,0.38, 0.10); // left leg
+  gm(G, B(0.04,0.78,0.04), 0x3a2c18,  0.20,0.38, 0.10); // right leg
+  gm(G, B(0.04,0.78,0.04), 0x3a2c18, -0.20,0.38, 0.10+0.20); // back left
+  gm(G, B(0.04,0.78,0.04), 0x3a2c18,  0.20,0.38, 0.10+0.20); // back right
+  // Hat (soft cap)
+  gm(G, B(0.50,0.12,0.46), 0x282020, 0, 1.97, 0);
+  gm(G, B(0.56,0.06,0.22), 0x201818, 0, 1.90, 0.30); // brim
+  // Open case on floor
+  gm(G, B(0.54,0.08,0.28), 0x3a2810, -0.50,0.04, 0.35);  // case body
+  gm(G, B(0.50,0.04,0.24), 0x281c08, -0.50,0.08, 0.35);  // case liner
+  // Coins in case (a few small circles)
+  mesh(CYL(0.04,0.02,6), MMAT(0xc8a820), G, [-0.44,0.10, 0.28]);
+  mesh(CYL(0.04,0.02,6), MMAT(0xc8a820), G, [-0.56,0.10, 0.40]);
+  return G;
+}
+
+// buildOldMan — shorter, hunched, gray-haired
+function buildOldMan() {
+  const G = new THREE.Group();
+  const SK=0xd4b090, CO=0x5a4832, HA=0xb8b4a8, PA=0x3a3028, SHO=0x2c2018;
+  gm(G, B(0.42,0.78,0.36), SK,  0,1.60,0); // taller head
+  gm(G, B(0.44,0.22,0.38), HA,  0,1.88,0); // gray hair raised
+  gm(G, B(0.40,0.12,0.08), 0xb0a080,  0,1.68,0.19); // brow ridge
+  gm(G, B(0.12,0.10,0.02), 0x201010, -0.10,1.61,0.19); // deep eye sockets
+  gm(G, B(0.12,0.10,0.02), 0x201010,  0.10,1.61,0.19);
+  // Nose prism (smaller for older face)
+  const noseO = makeLowPolyNose(0xb09878);
+  noseO.scale.set(0.85, 0.85, 0.85);
+  noseO.position.set(0, 1.52, 0.18);
+  G.add(noseO);
+  // Round glasses
+  mesh(new THREE.TorusGeometry(0.055,0.015,4,8), MMAT(0x888080), G, [-0.12,1.62,0.22], [Math.PI/2,0,0]);
+  mesh(new THREE.TorusGeometry(0.055,0.015,4,8), MMAT(0x888080), G, [ 0.12,1.62,0.22], [Math.PI/2,0,0]);
+  gm(G, B(0.40,0.20,0.34), SK,  0,1.26,0);
+  gm(G, B(0.17,0.17,0.16), SK,  0,1.34,0);
+  // Body (coat)
+  gm(G, B(0.62,0.86,0.36), CO,  0,0.94,0);
+  gm(G, B(0.18,0.74,0.20), CO, -0.40,0.94,0,  0,0, 0.08);
+  gm(G, B(0.18,0.74,0.20), CO,  0.40,0.94,0,  0,0,-0.08);
+  gm(G, B(0.17,0.15,0.15), SK, -0.42,0.54,0);
+  gm(G, B(0.17,0.15,0.15), SK,  0.42,0.54,0);
+  // Seated legs
+  gm(G, B(0.24,0.24,0.76), PA, -0.17,0.48, 0.28);
+  gm(G, B(0.24,0.24,0.76), PA,  0.17,0.48, 0.28);
+  gm(G, B(0.25,0.10,0.30), SHO, -0.17,0.36, 0.70);
+  gm(G, B(0.25,0.10,0.30), SHO,  0.17,0.36, 0.70);
+  return G;
+}
+
+// buildPigeon — small, low-poly
+function buildPigeon() {
+  const G = new THREE.Group();
+  gm(G, SPH(0.14,5,4), 0x9898a8, 0,0.14,0);      // body
+  gm(G, SPH(0.09,4,3), 0xb4b4c0, 0,0.30,0.10);   // head
+  gm(G, B(0.05,0.05,0.08), 0xf0a060, 0,0.30,0.22); // beak
+  gm(G, B(0.28,0.04,0.14), 0x888898, -0.16,0.12,0, 0,0, 0.15); // left wing
+  gm(G, B(0.28,0.04,0.14), 0x888898,  0.16,0.12,0, 0,0,-0.15); // right wing
+  return G;
+}
+
+// ── Hotspot indicator — pulsing low-poly sphere (slightly larger for easier clicking) ──
+function buildHotspot() {
+  const G = new THREE.Group();
+  mesh(SPH(0.28,5,4), MAT(0xc8a030, 0xc8a030, 0.9), G, [0,0,0]);
+  // Small inner bright core
+  mesh(SPH(0.10,4,3), MAT(0xffdd60, 0xffdd60, 1.4), G, [0,0,0]);
+  return G;
+}
+
+// ── Train ──
+function buildTrain() {
+  const G = new THREE.Group();
+  // Car body
+  gm(G, B(8.0,2.2,2.4), 0x3a4050, 0,1.1,0);
+  gm(G, B(8.0,0.18,2.44), 0x485060, 0,2.28,0); // roof
+  gm(G, B(8.0,0.22,2.44), 0x2a3040, 0,0.11,0); // underframe
+  // Windows
+  for (let x = -3; x <= 3; x += 1.4) {
+    mesh(B(0.8,0.6,0.05), MAT(0xfff8c0, 0xfff8c0, 0.6), G, [x, 1.4, -1.23]);
+  }
+  // Blue stripe
+  gm(G, B(8.0,0.22,2.42), 0x3050a0, 0,1.95,0);
+  // Doors
+  gm(G, B(0.06,1.8,2.38), 0x4a5268, -2.0,1.1,0);
+  gm(G, B(0.06,1.8,2.38), 0x4a5268,  2.0,1.1,0);
+  return G;
+}
+
+// ═══════════════════════════════════════════════════════
+// SCENE ASSEMBLY
+// ═══════════════════════════════════════════════════════
+let CHARS = {}; // named character groups
+let HOTSPOTS = {}; // named hotspot groups
+
+function assembleScene() {
+  buildEnvironment();
+  buildLighting();
+
+  // ── Kenji (standing) — center platform, medium depth, fully visible ──
+  CHARS.kenji = buildKenji(true);
+  CHARS.kenji.position.set(0.5, 0,  0.3);
+  CHARS.kenji.rotation.y = Math.PI * 0.58;
+  CHARS.kenji.scale.set(0.90, 1.28, 0.90); // taller, narrower — PS2 elongated style
+  scene.add(CHARS.kenji);
+
+  // ── Kenji (sitting) — phase 5, bench ──
+  CHARS.kenji_sit = buildKenji(false);
+  CHARS.kenji_sit.position.set(-2.2, 0.72, 1.5);
+  CHARS.kenji_sit.rotation.y = Math.PI * 0.5;
+  CHARS.kenji_sit.scale.set(0.90, 1.18, 0.90);
+  CHARS.kenji_sit.visible = false;
+  scene.add(CHARS.kenji_sit);
+
+  // ── Salaryman — left side, medium depth, on phone ──
+  CHARS.salaryman = buildSalaryman();
+  CHARS.salaryman.position.set(-0.2, 0, 1.6);
+  CHARS.salaryman.rotation.y = Math.PI * 0.44;
+  CHARS.salaryman.scale.set(0.90, 1.25, 0.90);
+  CHARS.salaryman.visible = false;
+  scene.add(CHARS.salaryman);
+
+  // ── Girl with ice cream — right side, slightly closer ──
+  CHARS.girl = buildGirl();
+  CHARS.girl.position.set(1.0, 0, -1.4);
+  CHARS.girl.rotation.y = Math.PI * 0.56;
+  CHARS.girl.scale.set(0.90, 1.22, 0.90);
+  CHARS.girl.visible = false;
+  scene.add(CHARS.girl);
+
+  // ── Busker — far background center, seated on stool ──
+  CHARS.busker = buildBusker();
+  CHARS.busker.position.set(-2.5, 0, 0.5);
+  CHARS.busker.rotation.y = Math.PI * 0.50;
+  CHARS.busker.scale.set(0.90, 1.20, 0.90);
+  CHARS.busker.visible = false;
+  scene.add(CHARS.busker);
+
+  // ── Old man — right-background ──
+  CHARS.oldman = buildOldMan();
+  CHARS.oldman.position.set(-0.2, 0, -1.6);
+  CHARS.oldman.rotation.y = Math.PI * 0.42;
+  CHARS.oldman.scale.set(0.90, 1.18, 0.90);
+  CHARS.oldman.visible = false;
+  scene.add(CHARS.oldman);
+
+  // ── Old man sitting on bench (phase 5) ──
+  CHARS.oldman_sit = buildOldMan();
+  CHARS.oldman_sit.position.set(-1.4, 0.72, 1.5);
+  CHARS.oldman_sit.rotation.y = Math.PI * 0.5;
+  CHARS.oldman_sit.scale.set(0.90, 1.10, 0.90);
+  CHARS.oldman_sit.visible = false;
+  scene.add(CHARS.oldman_sit);
+
+  // ── Pigeon — on beam, kept lower for Phase 2 visibility ──
+  CHARS.pigeon = buildPigeon();
+  CHARS.pigeon.position.set(-1.0, 3.55, 0.3);   // slightly lower so Phase 2 elevated cam can see it
+  CHARS.pigeon.rotation.y = 0.8;
+  CHARS.pigeon.visible = false;
+  scene.add(CHARS.pigeon);
+
+  // ── Train (starts off-screen left, arrives during collapse) ──
+  CHARS.train = buildTrain();
+  CHARS.train.position.set(-16, -0.24, -3.8);
+  CHARS.train.visible = false;
+  scene.add(CHARS.train);
+
+  // ── Hotspot indicators (survey phase) ──
+  const HSDATA = {
+    clock:     [null, -1.5, 2.6,  1.20],  // clock area — moved forward from wall for easy click
+    salaryman: [null, -0.2, 2.4,  1.60],  // above salaryman
+    busker:    [null, -2.5, 2.0,  0.50],  // above busker
+    child:     [null,  1.0, 1.35,-1.40],  // above girl/ice cream
+    pigeon:    [null, -1.0, 3.80, 0.30],  // above pigeon
+  };
+  Object.entries(HSDATA).forEach(([key, [, x, y, z]]) => { // eslint-disable-line no-unused-vars
+    const hs = buildHotspot();
+    hs.position.set(x, y, z);
+    hs.visible = false;
+    scene.add(hs);
+    HOTSPOTS[key] = hs;
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// GAME DATA
+// ═══════════════════════════════════════════════════════
+const PLAN_LINES = [
+  { spk:'KENJI MORI',       ln:'The 6:52 Shin-Osaka Express. Platform 3. I have checked the timetable four times.' },
+  { spk:'KENJI MORI',       ln:'Thirty years at Daichi Trading. Section Chief for twelve of them. I perfected the art of being present without being noticed.' },
+  { spk:'KENJI MORI',       ln:'My daughter Yuki has not called in four years. I did not call either. We are consistent people.' },
+  { spk:'KENJI MORI',       ln:'The severance package covers two months of rent. I have paid in advance. I do not want to inconvenience anyone.' },
+  { spk:'KENJI (internal)', ln:'The plan is simple. Straightforward. I have always preferred straightforward.' },
+  { spk:'NARRATOR',         ln:'6:47am. Platform 3. One man. One plan.\nThe city, as usual, has other ideas.' },
+];
+const OBS_DATA = {
+  clock:     { icon:'🕐', txt:'The station clock reads 6:47. Five minutes remaining. Kenji has been standing here for twenty-two minutes. He is aware of the irony of being early for this particular appointment.' },
+  salaryman: { icon:'💼', txt:'The salaryman\'s suitcase has a broken wheel on the left side. It squeaks every fourth rotation. He does not appear to notice. He has probably stopped noticing many things.' },
+  busker:    { icon:'🎸', txt:'The busker is playing "Yesterday." The chord in the bridge is wrong. It has been wrong for the last forty minutes. Kenji finds this oddly comforting.' },
+  child:     { icon:'🍦', txt:'The child\'s ice cream cone is already leaning approximately 15 degrees from vertical. The child has not noticed. Physics, in Kenji\'s experience, is rarely patient.' },
+  pigeon:    { icon:'🕊️', txt:'One pigeon. Sitting on the departure board. Kenji is fairly certain it is the same pigeon from Tuesday. And Thursday. He considers whether the pigeon has a plan. He decides probably not.' },
+};
+const SETUP_STEPS = [
+  { lbl:'STEP 1 OF 3', txt:'Kenji reviews his checklist one final time. Tap it.' },
+  { lbl:'STEP 2 OF 3', txt:'Check the time. The clock reads 6:50. Two minutes remain.' },
+  { lbl:'STEP 3 OF 3', txt:'Note the salaryman\'s position. He is, predictably, in the way.' },
+];
+const COLLAPSE_BEATS = [
+  { lbl:'THE COLLAPSE',       txt:'The 6:52 Express rounds the bend. Right on schedule. Kenji steps toward the yellow line.' },
+  { lbl:'BEAT 1 — PHONE',     txt:'The salaryman receives a phone call. He pivots sharply. His suitcase — broken left wheel, as noted — swings wide and clips the busker\'s guitar case.' },
+  { lbl:'BEAT 2 — GUITAR',    txt:'The guitar case launches open. A music stand topples. The busker lurches forward with a yelp and collides directly with the child holding the ice cream.' },
+  { lbl:'BEAT 3 — ICE CREAM', txt:'The ice cream, already leaning 15 degrees from vertical, achieves full horizontal. It travels one meter. It lands directly on Kenji.' },
+  { lbl:'BEAT 4 — PIGEON',    txt:'The pigeon — the same pigeon, third time this week — startles upward in a burst of wings. The entire platform turns to look.' },
+  { lbl:'BEAT 5 — SILENCE',   txt:'The 6:52 Express passes without incident. The city reorganizes itself around Kenji Mori, who is standing on Platform 3, covered in soft serve.' },
+  { lbl:'KENJI (internal)',   txt:'That would be unnecessary.' },
+];
+const QUIET_LINES = [
+  'Platform 3. 6:53am. The express has passed. So has the plan.',
+  'An old man appears from somewhere and sits beside Kenji on the bench. He does not ask what happened.',
+  'He reaches into his coat pocket.',
+  'The old man says nothing. Kenji takes the tissue. He says "Thank you" in a voice slightly lower than he intended. He means it.',
+];
+
+// ═══════════════════════════════════════════════════════
+// GAME STATE
+// ═══════════════════════════════════════════════════════
+const G = {
+  phase: 1, planIdx: 0, setupStep: 0, collapseIdx: 0, quietIdx: 0,
+  obs: new Set(),
+};
+
+// ═══════════════════════════════════════════════════════
+// TWEENS (simple interpolation without GSAP)
+// ═══════════════════════════════════════════════════════
+const tweens = [];
+const clock  = new THREE.Clock();
+
+function tween(obj, key, to, dur, onDone) {
+  const from = typeof to === 'number' ? obj[key] : obj[key].clone();
+  tweens.push({ obj, key, from, to, dur, elapsed: 0, onDone });
+}
+function tweenVec3(obj, key, tx, ty, tz, dur, onDone) {
+  tween(obj, key, new THREE.Vector3(tx,ty,tz), dur, onDone);
+}
+function stepTweens(dt) {
+  for (let i = tweens.length - 1; i >= 0; i--) {
+    const t = tweens[i];
+    t.elapsed += dt;
+    const p = Math.min(t.elapsed / t.dur, 1);
+    const e = p < 0.5 ? 2*p*p : -1+(4-2*p)*p; // easeInOut
+    if (typeof t.to === 'number') {
+      t.obj[t.key] = t.from + (t.to - t.from) * e;
+    } else if (t.to instanceof THREE.Vector3) {
+      t.obj[t.key].lerpVectors(t.from, t.to, e);
+    }
+    if (p >= 1) { if (t.onDone) t.onDone(); tweens.splice(i,1); }
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE TRANSITIONS + CAMERA
+// ═══════════════════════════════════════════════════════
+function setCameraBase(phase) {
+  const b = CAM_BASES[phase];
+  camTarget.pos.set(...b.pos);
+  camTarget.look.set(...b.look);
+}
+
+function showTransition(num, name, desc, cb) {
+  const t = document.getElementById('trans');
+  document.getElementById('tn').textContent  = 'Phase ' + num;
+  document.getElementById('tnm').textContent = name;
+  document.getElementById('tnd').textContent = desc;
+  t.classList.add('on');
+  setTimeout(() => { cb(); setTimeout(() => t.classList.remove('on'), 600); }, 1400);
+}
+
+const HUD_LABELS = ['Phase 1 — The Plan','Phase 2 — The Survey',
+  'Phase 3 — The Setup','Phase 4 — The Collapse','Phase 5 — Quiet Moment'];
+function updateHUD() {
+  document.getElementById('phase-lbl').textContent = HUD_LABELS[G.phase-1]||'';
+  document.getElementById('obs-n').textContent = G.obs.size;
+}
+
+function hideAllUI() {
+  ['dlg','survey-bar','setup-box','collapse-box','quiet-box'].forEach(id => {
+    document.getElementById(id).style.display = 'none';
+  });
+}
+function show(id, disp='block') { document.getElementById(id).style.display = disp; }
+
+// ═══════════════════════════════════════════════════════
+// PHASE 1 — THE PLAN
+// ═══════════════════════════════════════════════════════
+function startPhase1() {
+  G.phase = 1; G.planIdx = 0;
+  hideAllUI(); show('dlg');
+  setCharVisibility(['kenji'], ['salaryman','girl','busker','oldman','pigeon','train','kenji_sit','oldman_sit']);
+  Object.values(HOTSPOTS).forEach(h => h.visible = false);
+  setCameraBase(1);
+  updateHUD();
+  applyPlanLine(0);
+  document.getElementById('game').classList.remove('survey');
+}
+function applyPlanLine(i) {
+  const l = PLAN_LINES[i];
+  document.getElementById('spk').textContent = l.spk;
+  document.getElementById('spk').style.color = l.spk === 'NARRATOR' ? '#888' : '';
+  document.getElementById('ln').textContent  = l.ln;
+}
+function dlgTap() {
+  G.planIdx++;
+  if (G.planIdx >= PLAN_LINES.length) {
+    showTransition(2,'The Survey','Explore the environment.', startPhase2);
+  } else {
+    applyPlanLine(G.planIdx);
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 2 — THE SURVEY
+// ═══════════════════════════════════════════════════════
+function startPhase2() {
+  G.phase = 2; G.obs.clear();
+  hideAllUI(); show('survey-bar');
+  document.getElementById('proceed-btn').style.display = 'none';
+  setCharVisibility(['kenji','salaryman','girl','busker','oldman','pigeon'],
+    ['train','kenji_sit','oldman_sit']);
+  Object.keys(OBS_DATA).forEach(k => {
+    HOTSPOTS[k].visible = true;
+    HOTSPOTS[k].userData.found = false;
+    HOTSPOTS[k].children[0].material.emissiveIntensity = 0.8;
+  });
+  setCameraBase(2);
+  updateHUD();
+  document.getElementById('game').classList.add('survey');
+  document.getElementById('si').textContent = 'Tap anything that catches Kenji\'s attention.';
+  document.getElementById('sp').textContent = 'FOUND: 0 / 5';
+}
+function foundObs(key) {
+  if (G.obs.has(key)) return;
+  G.obs.add(key);
+  HOTSPOTS[key].visible = false;
+  HOTSPOTS[key].userData.found = true;
+  const d = OBS_DATA[key];
+  document.getElementById('oi').textContent = d.icon;
+  document.getElementById('ox').textContent = d.txt;
+  document.getElementById('obs-pop').classList.add('show');
+  updateHUD();
+  document.getElementById('sp').textContent = `FOUND: ${G.obs.size} / 5`;
+  if (G.obs.size >= 3) {
+    document.getElementById('proceed-btn').style.display = 'block';
+    document.getElementById('si').textContent = G.obs.size===5
+      ? 'All observations noted. Kenji is ready.'
+      : 'You can proceed now, or keep exploring.';
+  }
+}
+function closeObs() { document.getElementById('obs-pop').classList.remove('show'); }
+function gotoPhase3() { showTransition(3,'The Setup','The plan begins.', startPhase3); }
+
+// ═══════════════════════════════════════════════════════
+// PHASE 3 — THE SETUP
+// ═══════════════════════════════════════════════════════
+let setupTapStep = 0;
+// Tap targets as invisible 3D meshes for raycasting
+let tapTargets = [];
+
+function startPhase3() {
+  G.phase = 3; setupTapStep = 0;
+  hideAllUI(); show('setup-box');
+  setCharVisibility(['kenji','salaryman','girl','busker'],
+    ['oldman','pigeon','train','kenji_sit','oldman_sit']);
+  Object.values(HOTSPOTS).forEach(h => h.visible = false);
+  setCameraBase(3);
+  updateHUD();
+  document.getElementById('game').classList.remove('survey');
+  applySetupStep(0);
+  buildTapTargets();
+}
+function buildTapTargets() {
+  tapTargets.forEach(t => scene.remove(t));
+  tapTargets = [];
+  // 3 invisible spheres: Kenji's checklist, wall clock, salaryman
+  const positions = [[0.5, 1.2, 0.3], [-1.5, 2.3, 1.72], [-0.2, 1.2, 1.6]];
+  positions.forEach((pos, i) => {
+    const m = new THREE.Mesh(SPH(0.35,5,4),
+      new THREE.MeshBasicMaterial({visible:false, side:THREE.FrontSide}));
+    m.position.set(...pos);
+    m.userData.tapIndex = i + 1;
+    scene.add(m);
+    tapTargets.push(m);
+  });
+  // Visible tap indicator for first target
+  showTapIndicator(0);
+}
+let tapIndicator = null;
+function showTapIndicator(idx) {
+  if (tapIndicator) scene.remove(tapIndicator);
+  if (idx >= tapTargets.length) { tapIndicator = null; return; }
+  tapIndicator = new THREE.Mesh(
+    new THREE.TorusGeometry(0.28, 0.03, 4, 10),
+    MAT(0xc8a032, 0xc8a032, 1.2)
+  );
+  tapIndicator.position.copy(tapTargets[idx].position);
+  tapIndicator.rotation.x = -Math.PI/2;
+  scene.add(tapIndicator);
+}
+function applySetupStep(i) {
+  const s = SETUP_STEPS[i] || { lbl:'SETUP COMPLETE', txt:'Everything is in place. The 6:52 is approaching.' };
+  document.getElementById('sl').textContent = s.lbl;
+  document.getElementById('st').textContent = s.txt;
+  ['dot1','dot2','dot3'].forEach((id,j) => {
+    document.getElementById(id).className = 'sd' + (j < i ? ' done' : j === i ? ' active' : '');
+  });
+}
+function doSetupTap(idx) {
+  if (idx !== setupTapStep) return;
+  setupTapStep++;
+  showTapIndicator(setupTapStep < tapTargets.length ? setupTapStep : -1);
+  applySetupStep(setupTapStep);
+  // Move Kenji step by step toward the yellow line / platform edge (negative Z = tracks side)
+  tweenVec3(CHARS.kenji, 'position', 0.5, 0, -0.2 - setupTapStep * 0.4, 0.8);
+  if (setupTapStep >= 3) {
+    setTimeout(() => showTransition(4,'The Collapse','Something always goes wrong.', startPhase4), 1200);
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 4 — THE COLLAPSE
+// ═══════════════════════════════════════════════════════
+function startPhase4() {
+  G.phase = 4; G.collapseIdx = 0;
+  hideAllUI(); show('collapse-box');
+  setCharVisibility(['kenji','salaryman','girl','busker','oldman','pigeon'],
+    ['train','kenji_sit','oldman_sit']);
+  setCameraBase(4);
+  tapTargets.forEach(t => scene.remove(t)); tapTargets = [];
+  if (tapIndicator) { scene.remove(tapIndicator); tapIndicator = null; }
+  updateHUD();
+  applyCollapseBeat(0);
+}
+function applyCollapseBeat(i) {
+  const b = COLLAPSE_BEATS[i];
+  document.getElementById('cl').textContent = b.lbl;
+  document.getElementById('ct').textContent = b.txt;
+  runCollapseVisual(i);
+}
+function runCollapseVisual(i) {
+  switch(i) {
+    case 0: // Train enters from left
+      CHARS.train.visible = true;
+      CHARS.train.position.set(-16,-0.24,-3.8);
+      tweenVec3(CHARS.train, 'position', -1,-0.24,-3.8, 2.0);
+      break;
+    case 1: // Salaryman pivots, suitcase swings
+      tweenVec3(CHARS.salaryman, 'rotation', 0, -1.2, 0, 0.5);
+      break;
+    case 2: // Busker lurches forward (toward Kenji — chain reaction)
+      tweenVec3(CHARS.busker, 'position', 0.5, 0, 0.2, 0.6);
+      tweenVec3(CHARS.busker, 'rotation', 0.15, Math.PI * 0.60, 0, 0.5);
+      break;
+    case 3: // Kenji gets hit by ice cream — staggers
+      tweenVec3(CHARS.kenji, 'position', 0.3, 0, -0.4, 0.4);
+      tweenVec3(CHARS.kenji, 'rotation', 0, Math.PI * 0.65, 0.12, 0.4);
+      // Girl stumbles toward center
+      tweenVec3(CHARS.girl, 'position', 0.7, 0, -0.2, 0.5);
+      break;
+    case 4: // Pigeon startles upward off beam
+      tweenVec3(CHARS.pigeon, 'position', -1.5, 5.5, 0.5, 0.7);
+      tweenVec3(CHARS.pigeon, 'rotation', -0.4, 1.2, 0, 0.6);
+      break;
+    case 5: // Train exits right
+      tweenVec3(CHARS.train, 'position', 16, -0.24, -3.8, 1.8);
+      break;
+    case 6: // Kenji stands there, everyone stares
+      tweenVec3(CHARS.kenji, 'rotation', 0, 0, 0, 0.5);
+      break;
+  }
+}
+function collapseNext() {
+  G.collapseIdx++;
+  if (G.collapseIdx >= COLLAPSE_BEATS.length) {
+    showTransition(5,'The Quiet Moment','', startPhase5);
+    return;
+  }
+  applyCollapseBeat(G.collapseIdx);
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 5 — THE QUIET MOMENT
+// ═══════════════════════════════════════════════════════
+function startPhase5() {
+  G.phase = 5; G.quietIdx = 0;
+  hideAllUI(); show('quiet-box');
+  setCharVisibility(['kenji_sit'], ['kenji','salaryman','girl','busker','oldman','pigeon','train']);
+  setCameraBase(5);
+  updateHUD();
+  document.getElementById('qx').textContent = QUIET_LINES[0];
+  // Old man fades in on bench after 2.5s
+  setTimeout(() => {
+    CHARS.oldman_sit.visible = true;
+    document.getElementById('qx').textContent = QUIET_LINES[1];
+    // Tissue interaction after another 2.5s
+    setTimeout(() => {
+      document.getElementById('qx').textContent = QUIET_LINES[2];
+      // Add tissue as 3D object and allow tap
+      addTissue3D();
+    }, 2500);
+  }, 2500);
+}
+let tissue3d = null;
+function addTissue3D() {
+  tissue3d = new THREE.Mesh(B(0.14,0.18,0.02), MAT(0xf8f5f0, 0xf0ecE8, 0.3));
+  tissue3d.position.set(-4.7, 1.1, 1.5);
+  tissue3d.userData.isTissue = true;
+  scene.add(tissue3d);
+}
+function acceptTissue() {
+  if (tissue3d) { scene.remove(tissue3d); tissue3d = null; }
+  document.getElementById('qx').textContent = QUIET_LINES[3];
+  setTimeout(() => {
+    document.getElementById('qx').textContent = 'They sit for a while. The busker tries the bridge chord again. Still wrong. Still oddly comforting.';
+  }, 3600);
+  setTimeout(() => {
+    document.getElementById('qx').textContent = 'Kenji folds the tissue into a precise rectangle and places it in his coat pocket. He is not sure why.';
+  }, 7200);
+  setTimeout(showEndScreen, 10500);
+}
+
+// ═══════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════
+function setCharVisibility(show, hide) {
+  (show||[]).forEach(k => { if (CHARS[k]) CHARS[k].visible = true; });
+  (hide||[]).forEach(k => { if (CHARS[k]) CHARS[k].visible = false; });
+}
+
+function showEndScreen() {
+  Object.keys(OBS_DATA).forEach(k => {
+    const el = document.getElementById('eo-' + k);
+    if (el) el.className = 'oi2 ' + (G.obs.has(k) ? 'found' : 'missed');
+  });
+  document.getElementById('end-screen').classList.add('show');
+}
+
+function restartGame() {
+  document.getElementById('end-screen').classList.remove('show');
+  // Reset tweens
+  tweens.length = 0;
+  // Reset character transforms to initial corridor-view positions
+  CHARS.kenji.position.set(0.5, 0, 0.3);
+  CHARS.kenji.rotation.set(0, Math.PI * 0.58, 0);
+  CHARS.salaryman.position.set(-0.2, 0, 1.6);
+  CHARS.salaryman.rotation.set(0, Math.PI * 0.44, 0);
+  CHARS.busker.position.set(-2.5, 0, 0.5);
+  CHARS.busker.rotation.set(0, Math.PI * 0.50, 0);
+  CHARS.girl.position.set(1.0, 0, -1.4);
+  CHARS.girl.rotation.set(0, Math.PI * 0.56, 0);
+  CHARS.oldman.position.set(-0.2, 0, -1.6);
+  CHARS.oldman.rotation.set(0, Math.PI * 0.42, 0);
+  CHARS.pigeon.position.set(-1.0, 3.55, 0.3);
+  CHARS.pigeon.rotation.set(0, 0.8, 0);
+  if (tissue3d) { scene.remove(tissue3d); tissue3d = null; }
+  startPhase1();
+}
+
+// ═══════════════════════════════════════════════════════
+// RAYCASTING — click/touch interaction
+// ═══════════════════════════════════════════════════════
+const raycaster = new THREE.Raycaster();
+const pointer   = new THREE.Vector2();
+
+function onPointerDown(event) {
+  const rect = document.getElementById('c').getBoundingClientRect();
+  let cx, cy;
+  if (event.touches) {
+    cx = event.touches[0].clientX; cy = event.touches[0].clientY;
+  } else {
+    cx = event.clientX; cy = event.clientY;
+  }
+  pointer.x =  ((cx - rect.left) / W) * 2 - 1;
+  pointer.y = -((cy - rect.top)  / H) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+
+  // Phase 2: hotspot detection — check all children of each hotspot group
+  if (G.phase === 2) {
+    const visibleHS = Object.entries(HOTSPOTS)
+      .filter(([,h]) => h.visible)
+      .flatMap(([k,h]) => h.children.map(child => ({ key:k, mesh:child })));
+    const hits = raycaster.intersectObjects(visibleHS.map(v=>v.mesh));
+    if (hits.length > 0) {
+      const hit = visibleHS.find(v => v.mesh === hits[0].object);
+      if (hit) foundObs(hit.key);
+      return;
+    }
+  }
+
+  // Phase 3: setup tap targets
+  if (G.phase === 3 && tapTargets.length > 0) {
+    const hits = raycaster.intersectObjects(tapTargets);
+    if (hits.length > 0) {
+      doSetupTap(hits[0].object.userData.tapIndex - 1);
+      return;
+    }
+  }
+
+  // Phase 5: tissue
+  if (G.phase === 5 && tissue3d) {
+    const hits = raycaster.intersectObject(tissue3d);
+    if (hits.length > 0) { acceptTissue(); return; }
+  }
+}
+
+document.getElementById('c').addEventListener('mousedown',  onPointerDown);
+document.getElementById('c').addEventListener('touchstart', onPointerDown, { passive:true });
+
+// ═══════════════════════════════════════════════════════
+// ANIMATION LOOP
+// ═══════════════════════════════════════════════════════
+let hsPhase = 0; // hotspot pulse phase
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  // Step tweens
+  stepTweens(dt);
+
+  // Smooth camera parallax (mouse / device orientation)
+  mx.x += (mx.tx - mx.x) * 0.055;
+  mx.y += (mx.ty - mx.y) * 0.055;
+
+  // Lerp camera base toward target
+  camBase.pos.lerp(camTarget.pos, 0.04);
+  camBase.look.lerp(camTarget.look, 0.04);
+
+  // Apply parallax offset on top of base
+  camera.position.set(
+    camBase.pos.x + mx.x * 0.5,
+    camBase.pos.y + mx.y * 0.3,
+    camBase.pos.z + mx.x * -0.08
+  );
+  camera.lookAt(
+    camBase.look.x + mx.x * 0.15,
+    camBase.look.y + mx.y * 0.15,
+    camBase.look.z
+  );
+
+  // Pulse hotspots (survey phase)
+  if (G.phase === 2) {
+    hsPhase += dt * 2.5;
+    Object.values(HOTSPOTS).forEach(hs => {
+      if (!hs.visible) return;
+      const s = 0.90 + Math.sin(hsPhase) * 0.14;
+      hs.scale.setScalar(s);
+      // Pulse outer sphere
+      if (hs.children[0]) hs.children[0].material.emissiveIntensity = 0.6 + Math.sin(hsPhase) * 0.4;
+      // Pulse inner core slightly offset
+      if (hs.children[1]) hs.children[1].material.emissiveIntensity = 0.8 + Math.sin(hsPhase + 0.5) * 0.6;
+    });
+  }
+
+  // Gentle idle sway for Kenji (phases 1-4)
+  if (G.phase <= 4 && CHARS.kenji && CHARS.kenji.visible) {
+    CHARS.kenji.rotation.y = Math.sin(Date.now() * 0.0004) * 0.03;
+  }
+
+  // Tissue gentle float
+  if (tissue3d) {
+    tissue3d.position.y = 1.1 + Math.sin(Date.now() * 0.003) * 0.06;
+    tissue3d.rotation.z = Math.sin(Date.now() * 0.002) * 0.1;
+  }
+
+  renderer.render(scene, camera);
+}
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+assembleScene();
+startPhase1();
+animate();
+</script>
+</body>
+</html>
